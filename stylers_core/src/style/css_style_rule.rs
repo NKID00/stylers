@@ -118,7 +118,8 @@ impl StyleRule {
     let mut is_pseudo_class_start = false;
     let mut is_bracket_open = false;
     let mut is_deep_directive = false;
-    let mut is_deep_directive_open = false;
+    let mut deep_directive_open_level = 0;
+    let mut deep_directive_escaping = false;
     let mut was_deep_directive_open = false;
     let mut temp = String::new();
     let mut i = 0;
@@ -148,7 +149,7 @@ impl StyleRule {
           is_bracket_open = false;
           source.push(c);
 
-          if !is_deep_directive_open {
+          if deep_directive_open_level == 0 {
             source.push_str(&class.as_selector());
           }
 
@@ -170,18 +171,33 @@ impl StyleRule {
 
       // if current char is colon and previous char is space means that is custom :deep directive.
       // then just use whatever values inside :deep() directive.
-      if is_deep_directive_open && c != ')' {
+      if deep_directive_open_level > 0 {
+        if deep_directive_escaping {
+          deep_directive_escaping = false;
+        } else {
+          match c {
+            '(' => {
+              deep_directive_open_level += 1;
+            }
+            ')' => {
+              deep_directive_open_level -= 1;
+              if deep_directive_open_level == 0 {
+                is_deep_directive = false;
+                was_deep_directive_open = true;
+                continue;
+              }
+            }
+            '\\' => {
+              deep_directive_escaping = true;
+            }
+            _ => {}
+          }
+        }
         source.push(c);
         continue;
       }
-      if is_deep_directive_open && c == ')' {
-        is_deep_directive = false;
-        is_deep_directive_open = false;
-        was_deep_directive_open = true;
-        continue;
-      }
       if is_deep_directive && c == '(' {
-        is_deep_directive_open = true;
+        deep_directive_open_level = 1;
         continue;
       }
       if is_deep_directive && c != '(' {
@@ -240,15 +256,15 @@ impl StyleRule {
         continue;
       }
 
-      //check for universal selector.
-      if c == '*' {
-        source.push_str(&class.as_selector());
-        sel_map.insert("*".to_string());
-        continue;
-      }
-
       //append random class if we reach end of the line.
       if i == sel_len {
+        // check for universal selector.
+        if c == '*' {
+          sel_map.insert("*".to_string());
+          source.push_str(&class.as_selector());
+          temp = String::new();
+          continue;
+        }
         source.push(c);
         source.push_str(&class.as_selector());
 
@@ -265,6 +281,8 @@ impl StyleRule {
 
         sel_map.insert(temp.clone());
         temp = String::new();
+      } else if c == '*' { // check for universal selector.
+        sel_map.insert("*".to_string());
       } else {
         source.push(c);
         temp.push(c);

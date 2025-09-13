@@ -672,3 +672,50 @@ fn test_54() {
     ".errorSign.test{transform-box: fill-box;transform-origin: center;scrollbar-width: 1px;scrollbar-color: red;}"
   );
 }
+
+#[test]
+fn test_universal_deep() {
+  let style = style_test! {
+    * :deep(a) {
+      color: red;
+    }
+    *>:deep(a) {
+      color: red;
+    }
+    *> :deep(a) {
+      color: red;
+    }
+    * >:deep(a) {
+      color: red;
+    }
+    * > :deep(a) {
+      color: red;
+    }
+  };
+  assert_eq!(
+    style,
+    ".test a{color: red;}.test>a{color: red;}.test>a{color: red;}.test>a{color: red;}.test>a{color: red;}"
+  )
+}
+
+#[test]
+fn test_parens_deep() {
+  let style = style_test! {
+    :deep(li:nth-child(even)) {
+      color: red;
+    }
+    * :deep(::part(base)) {
+      color: red;
+    }
+    :deep(*::part(base)) {
+      color: red;
+    }
+    :deep(* :not(:defined)::before:hover) {
+      color: red;
+    }
+  };
+  assert_eq!(
+    style,
+    "li:nth-child(even){color: red;}.test ::part(base){color: red;}*::part(base){color: red;}* :not(:defined)::before:hover{color: red;}"
+  )
+}
